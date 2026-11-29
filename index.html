@@ -1134,7 +1134,7 @@ main#content{padding-bottom:0!important}
 /* 提示词上方：本次选择摘要 */
 #aim .pvsum{margin:0 0 8px;font-family:var(--nsans);font-size:11.5px;line-height:1.7;color:var(--nink2);
   background:#fff7ef;border:1px dashed #ffd0a8;border-radius:6px;padding:7px 10px}
-#aim .pvsum b{color:#fb7701;font-weight:700;margin-right:6px}
+#aim .pvsum{min-height:44px}.pvsum b{color:#fb7701;font-weight:700;margin-right:6px}
 /* 效果预览：模特图原样显示，不再用正片叠底把场景压到人身上 */
 #aim .posefig .imgwrap{aspect-ratio:2/3;background:#eef1f6;background-size:cover;background-position:center;background-repeat:no-repeat}
 #aim .posefig .imgwrap>img{position:relative;z-index:1;border:0;display:block;width:100%}
@@ -1199,6 +1199,19 @@ main#content{padding-bottom:0!important}
 #aim .scenecard .dlb.gh:hover{background:#f3ece0;border-color:#1f2a37;color:#1f2a37}
 #aim .scenecard .sctip{font-size:10.5px;line-height:1.5;color:#8b96a3;padding:0 9px 9px}
 
+</style>
+<style id="nostab">
+/* 抗抖动：滚动条常驻 + 关闭滚动锚定，避免内容高度变化时整页位移 */
+html{overflow-y:scroll;overflow-anchor:none}
+body{overflow-anchor:none}
+/* 图例：图片不做透明度过渡，标签固定高度，行高永远不会因换字而变 */
+#aim .pcell img{transition:none;opacity:1}
+#aim .pcell{border-radius:0}
+#aim .pcell span{height:22px;line-height:16px;padding:3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+#aim .posegrid{align-items:start;grid-auto-rows:min-content}
+/* 本次选择：固定两行高度，内容超长省略，不推动下方图例 */
+#aim .pvsum{min-height:42px;max-height:42px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#aim .pbox,#aim #mainOut{overflow-anchor:none}
 </style>
 </head>
 <body>
@@ -1322,7 +1335,7 @@ main#content{padding-bottom:0!important}
     <div>
       <div class="phead"><b>主图AI提示词</b><span class="phr"><span class="langsw" data-langsw="p3"><i data-lv="cn">中文</i><i data-lv="en">英文</i></span></span></div>
       <div class="pvsum" id="mainSum">—</div>
-      <div class="pbox" id="mainOut" style="max-height:420px">右边选项任意调整，这里实时重写。</div>
+      <div class="pbox" id="mainOut" style="height:420px;overflow:auto">右边选项任意调整，这里实时重写。</div>
       <div style="margin-top:8px;display:flex;gap:9px;align-items:center;flex-wrap:wrap">
         <button class="cbtn" data-cp="mainOut">复制当前这段</button>
         <button class="cbtn ghost" id="cpEn">复制英文</button>
@@ -3585,8 +3598,9 @@ function renderP3(){
   // 姿势：品类常用在前，其余全给
   const catPoses = catNow().poses.slice();
   const otherPoses = POSES.map(x=>x.id).filter(id=>catPoses.indexOf(id)<0);
-  const poseList = catPoses.concat(otherPoses);
-  $('cPose').innerHTML = poseList.map((p,k)=>{
+  const chipOrder = catPoses.concat(otherPoses);
+  const poseList = POSES.map(x=>x.id);
+  $('cPose').innerHTML = chipOrder.map((p,k)=>{
     const isCat = catPoses.indexOf(p)>-1;
     const cstP = POSES.find(x=>x.id===p&&x.cst);
     return `<div class="chip${P3.pose===p?' on':''}${isCat?' rec':''}${cstP?' cst':''}" data-p3="${p}">${posOf(p).name}${isCat?'<em>常用</em>':''}${cstP?'<i class="cdel" data-cs-del="pose:'+p+'">×</i>':''}</div>`;
@@ -3661,9 +3675,9 @@ function renderP3(){
   const basenameOf = function(x){ return (x||'').split('/').pop() || ''; };
   (function(){
     const gen = ++PV_GEN;
-    const pCands = [];
-    [pm, fbImg, (POSIMG._all||{})[P3.pose]].forEach(function(x){ if(x && pCands.indexOf(x)<0) pCands.push(x); });
-    const list = pCands;
+    const pCands = posCands(P3.pose);
+    [pm, fbImg].forEach(function(x){ if(x && pCands.indexOf(x)<0) pCands.push(x); });
+    const list = pCands.filter(Boolean);
     const d1 = $('dlPose');
     let k = 0;
     const miss = function(){
@@ -3729,42 +3743,47 @@ function renderP3(){
   if($('poseAll')) $('poseAll').textContent = ethOf(P3.eth).short+' / '+ageObj.short+' / '+bShort;
   const pg = $('poseGrid');
   if(pg){
-    /* 只在「人模或姿势清单」真的变化时才重建图例，避免切换场景/风格时整排缩略图重新加载造成跳动与拉伸 */
-    const pgSig = P3.eth + '|' + poseList.join(',');
-    if(pg.dataset.sig === pgSig){
-      pg.querySelectorAll('#aim [data-pg]').forEach(el=>{
-        el.classList.toggle('on', el.dataset.pg === P3.pose);
-      });
+    /* 图例只建一次：顺序固定、节点不重建，切换族裔只换每格图片（新图就绪前保留旧图），
+       切换品类只换选中态 —— 不重排、不闪白、高度不变 */
+    const gridOrder = POSES.map(x=>x.id);
+    const pgSig = gridOrder.join(',');
+    if(pg.dataset.sig !== pgSig){
       pg.dataset.sig = pgSig;
-    } else {
-    pg.dataset.sig = pgSig;
-    pg.innerHTML = poseList.map(p=>{
-      const x = posOf(p), src = posImg(p);
-      const fb = (POSIMG._all||{})[p] || '';
-      return '<button type="button" class="pcell'+(P3.pose===p?' on':'')+'" data-pg="'+p+'" title="'+x.name+'">'
-        + '<img src="'+(src||'')+'" alt="'+x.name+'" data-fb="'+fb+'">'
-        + '<span>'+x.name+'</span></button>';
-    }).join('');
+      pg.innerHTML = gridOrder.map(p=>{
+        const x = posOf(p);
+        return '<button type="button" class="pcell" data-pg="'+p+'" title="'+x.name+'">'
+          + '<img alt="'+x.name+'">'
+          + '<span>'+x.name+'</span></button>';
+      }).join('');
+      pg.querySelectorAll('#aim [data-pg]').forEach(el=>{
+        el.onclick = ()=>{ P3.pose = el.dataset.pg; renderP3(); };
+      });
+    }
+    const ethKey = P3.eth;
     pg.querySelectorAll('#aim [data-pg]').forEach(el=>{
-      el.onclick = ()=>{ P3.pose = el.dataset.pg; renderP3(); };
+      el.classList.toggle('on', el.dataset.pg === P3.pose);
+      el.querySelector('span').textContent = posOf(el.dataset.pg).name;
       const im = el.querySelector('img');
       if(!im) return;
-      im.onerror = function(){
-        const fb = this.getAttribute('data-fb')||'';
-        if(fb && this.getAttribute('src')!==fb){ this.setAttribute('data-fb',''); this.src = fb; return; }
-        el.classList.add('miss');
-      };
-      if(!im.getAttribute('src')) el.classList.add('miss');
-      /* 图片可能在绑定 onerror 之前就已经加载失败，延迟再核一次 */
-      setTimeout(function(){
-        if(im.complete && im.naturalWidth===0){
-          const fb2 = im.getAttribute('data-fb')||'';
-          if(fb2 && im.getAttribute('src')!==fb2){ im.setAttribute('data-fb',''); im.src = fb2; }
-          else el.classList.add('miss');
-        }
-      }, 500);
+      if(el.dataset.eth === ethKey) return;   /* 族裔没变，图不动 */
+      el.dataset.eth = ethKey;
+      const cands = posCands(el.dataset.pg);
+      let k = 0;
+      (function next(){
+        if(el.dataset.eth !== ethKey) return;
+        if(k >= cands.length){ el.classList.add('miss'); return; }
+        const src = cands[k++];
+        const pre = new Image();
+        pre.onload = function(){
+          if(el.dataset.eth !== ethKey) return;
+          if(im.getAttribute('src') !== src) im.setAttribute('src', src);
+          el.classList.remove('miss');
+        };
+        pre.onerror = next;
+        pre.src = src;
+        if(pre.complete && pre.naturalWidth > 0) pre.onload();
+      })();
     });
-    }
   }
   const sumTxt = [SITE.find(s=>s.id===P3.site).n, catNow().n, ethOf(P3.eth).short,
     (AGES.find(a=>a.id===P3.age)||AGES[0]).short, (BUILDS.find(b=>b.id===P3.build)||BUILDS[0]).name.split(' ')[0],
@@ -3782,18 +3801,26 @@ function renderP3(){
 /* 换图代际计数：快速连点时只让最后一次加载生效 */
 var PV_GEN = 0, SC_GEN = 0;
 
-/* 姿势图：优先取当前族裔那一套，缺失时回退到通用套 */
-function posImg(id){
-  if(typeof POSIMG==='undefined' || !POSIMG) return '';
-  const set = POSIMG[P3.eth];
-  if(set && set[id]) return set[id];
-  return (POSIMG._all && POSIMG._all[id]) || '';
+/* 姿势图候选链：当前族裔 → 通用；同一姿势的历史编号（P7/P8）用字符串直接拼，保证候选一定存在 */
+const POSE_ALT = {P7:['P8'], P8:['P7']};
+function posePath(regionLabel, name, pid){
+  return 'images_men/姿势-男装-' + regionLabel + '-' + name + '-' + pid + '.jpg';
 }
+function posCands(id){
+  const out = [];
+  const push = function(x){ if(x && out.indexOf(x)<0) out.push(x); };
+  const x = (typeof posOf==='function') ? posOf(id) : null;
+  const name = x ? x.name : '';
+  const labels = [REGION_FILE[P3.eth], REGION_FILE._all].filter(Boolean);
+  const ids = (POSE_ALT[id]||[]).concat([id]);
+  labels.forEach(function(lb){
+    ids.forEach(function(k){ push(posePath(lb, name, k)); });
+  });
+  return out;
+}
+function posImg(id){ const c = posCands(id); return c.length ? c[0] : ''; }
 /* 该机位缺图时告诉用户应该把文件叫什么名字 */
-function poseFileHint(id){
-  if(typeof POSIMG==='undefined' || !POSIMG) return '';
-  return (POSIMG[P3.eth]||{})[id] || (POSIMG._all||{})[id] || '';
-}
+function poseFileHint(id){ const c = posCands(id); return c.length ? c[0] : ''; }
 
 /* ===== 取景框叠加（B1）：把当前构图在同一张姿势图上框出来 ===== */
 const CROP_BAND = {
