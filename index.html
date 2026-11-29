@@ -1379,6 +1379,7 @@ body{overflow-anchor:none}
           <div class="chips" id="cAge"></div>
           <div class="sub">体型</div>
           <div class="chips" id="cBuild"></div>
+          <div class="stylehint" id="cModelNote" style="display:none">下载提示词下方的人模图和场景图，复制提示词使用AI工具即可生成对应配置的主图。</div>
         </div>
       </div>
       <div class="frow">
@@ -2004,7 +2005,7 @@ const STYLES = [
   scenes:['S42','S43','S44','S45','S46','S47','S48','S7','S19','S15','S1']},
  {id:'resort', n:'休闲度假', en:'Resort / holiday',
   desc:'泳装、亚麻、短裤、度假衬衫。海滨、泳池、庭院这三类最对；光要亮、颜色可以跳一点。',
-  scenes:['S26','S27','S28','S29','S32','S33','S8']},
+  scenes:['S26','S27','S28','S29','S32','S8']},
  {id:'home', n:'居家生活', en:'Loungewear / home',
   desc:'家居服、针织开衫、睡衣套装。室内与庭院都行，要松弛、不要摆拍感，光要柔。',
   scenes:['S12','S11','S31','S25','S36','S33','S2']},
@@ -2668,6 +2669,8 @@ function mxHtml(sf){
 /* ================= 通用 ================= */
 const $ = id => document.getElementById(id);
 const DEFAULT_AGE = 'A2';
+/* 生成主图的默认档：最年轻年龄段 + 标准体型 */
+const STD_AGE = 'A2', STD_BUILD = 'B1';
 const MXCODE = {'MC-01':'EUW','MC-02':'BLK','MC-03':'EAS','MC-04':'LAT','MC-05':'SOU','MC-06':'EEU','MC-07':'GLF'};
 const MXAGE = {A1:'25', A2:'35', A3:'45'};
 const mkKey = (e,a,b)=> (MXCODE[e]||'EUW')+'-'+(MXAGE[a]||'35')+'-'+(b==='B2'?'MUS':'NOR');
@@ -3587,7 +3590,8 @@ function renderP3(){
   $('cBuild').innerHTML = BUILDS.map(b=>`<div class="chip sm${P3.build===b.id?' on':''}" data-b3="${b.id}">${b.name.split(' ')[0]}</div>`).join('');
   $('cBuild').querySelectorAll('#aim [data-b3]').forEach(el=>el.onclick=()=>{ P3.build=el.dataset.b3; renderP3(); });
 
-  // 风格
+  // 风格（快筛里存过已下线的风格时，回落到「全部」）
+  if(!STYLES.some(x=>x.id===P3.style)) P3.style = 'all';
   const stEl = $('cStyle');
   if(stEl){
     stEl.innerHTML = STYLES.map(x=>`<div class="chip${P3.style===x.id?' on':''}${x.cst?' cst':''}" data-st="${x.id}">${x.n}${x.cst?'<i class="cdel" data-cs-del="style:'+x.id+'">×</i>':''}</div>`).join('')
@@ -3673,6 +3677,12 @@ function renderP3(){
   const missEl = $('poseMiss');
   /* 人模图与场景图：新图先在后台解码，成功才替换；加载期间保留旧画面，整块尺寸恒定 —— 全程不出现空白帧 */
   const basenameOf = function(x){ return (x||'').split('/').pop() || ''; };
+  /* 默认档（最年轻年龄段 + 标准体型）不提示；用户改到别的年龄/体型才提示 */
+  if($('cModelNote')){
+    const isStd = (P3.age === STD_AGE && P3.build === STD_BUILD);
+    $('cModelNote').style.display = isStd ? 'none' : 'block';
+    $('cModelNote').textContent = '下载提示词下方的人模图和场景图，复制提示词使用AI工具即可生成对应配置的主图。';
+  }
   (function(){
     const gen = ++PV_GEN;
     const pCands = posCands(P3.pose);
