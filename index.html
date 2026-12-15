@@ -1237,7 +1237,27 @@ h2 i.nb,h3 i.nb{vertical-align:middle;font-size:9.5px;padding:2px 6px;margin-lef
 @keyframes nbPulse{0%,100%{opacity:1}55%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){i.nb{animation:none}}
 </style>
-</head>
+<style id="navfs-align">
+/* 导览栏字号与童装页保持一致：一级 14px、二级 12px，两级都不加粗 */
+#nav .g>a,#nav .g>a .nv,#nav .gtop>a,nav .g>a,nav .gtop>a,
+aside nav .g>a,aside nav .gtop>a{
+  font-size:14px!important;
+  font-weight:400!important;
+}
+#nav .g>a .nt,#nav .g>a .ni{font-weight:400!important}
+#nav .g.on .nv,#nav .g.on>a{font-weight:400!important}
+#nav .subs a,nav .subs a,aside nav .subs a{
+  font-size:12px!important;
+  font-weight:400!important;
+}
+#nav .subs a.on,#nav .subs a.active,
+nav .subs a.on,nav .subs a.active{font-weight:400!important}
+@media(max-width:1080px){
+  #nav .g>a,#nav .gtop>a,nav .g>a,nav .gtop>a,
+  aside nav .g>a,aside nav .gtop>a{font-size:14px!important;font-weight:400!important}
+  #nav .subs a,nav .subs a,aside nav .subs a{font-size:12px!important;font-weight:400!important}
+}
+</style></head>
 <body>
 <div class="mbar">
   <div class="mk">印花男装视觉优化</div>
